@@ -41,6 +41,11 @@ export interface PublicProfile {
   lastActiveDate?: string | null;
   lastDecayCheck?: string | null;
   streakFreezeWeek?: string | null;
+  /** Aggregates for visitors (see publicStats.ts). Absent until the owner's app publishes them. */
+  todayFocusMs?: number;
+  todayEndsAt?: number;
+  streakEndsAt?: number;
+  dailyAverageFocusMs?: number;
   updatedAt: number;
 }
 

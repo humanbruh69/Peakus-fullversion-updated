@@ -24,6 +24,10 @@ import {
   loadLocalBountyRecord,
   sanitizeBountyTier,
 } from './bountyEngine';
+import { computePublicAggregates, sanitizePublicAggregates } from './publicStats';
+import { computeProfileStats } from './profileEngine';
+import { sessionSync } from './sessionSyncFirestore';
+import { Store } from './store';
 
 export function buildSanitizedPublicProfile(
   uid: string,
@@ -70,6 +74,7 @@ export function buildSanitizedPublicProfile(
     lastActiveDate: typeof input.lastActiveDate === 'string' ? input.lastActiveDate : null,
     lastDecayCheck: typeof input.lastDecayCheck === 'string' ? input.lastDecayCheck : null,
     streakFreezeWeek: typeof input.streakFreezeWeek === 'string' ? input.streakFreezeWeek : null,
+    ...sanitizePublicAggregates(input),
     updatedAt: Date.now(),
   };
 }
@@ -81,6 +86,9 @@ export function buildSanitizedPublicProfile(
  * the session log on every device (see `deriveBountyRecord`) and the App keeps the latest
  * derived record in local storage. This function simply publishes that derived value, so
  * replays/retries can never double-count and a stats reset really resets the poster.
+ *
+ * Visitor-facing aggregates (today, daily average, sessions) are computed here from the same
+ * session log, so every caller publishes them consistently.
  */
 export async function syncMyPublicProfile(
   input: Omit<PublicProfile, 'userId' | 'updatedAt'>
@@ -93,8 +101,20 @@ export async function syncMyPublicProfile(
   const derived = loadLocalBountyRecord();
 
   try {
+    // Only publish aggregates if the loaded session log belongs to this account.
+    let aggregates = {};
+    if (sessionSync.getUid() === user.uid) {
+      const sessions = sessionSync.getSessions();
+      const goal = Store.loadSettings().timer.streakGoal;
+      aggregates = {
+        ...computePublicAggregates(sessions, goal),
+        sessionsCount: computeProfileStats(sessions, 0, goal).sessionsCount,
+      };
+    }
+
     const base = buildSanitizedPublicProfile(user.uid, {
       ...input,
+      ...aggregates,
       ...(derived
         ? {
             bounty: derived.bounty,
@@ -111,7 +131,17 @@ export async function syncMyPublicProfile(
     });
     // Recompute tier from the published bounty/hours (never trust a stale tier label).
     base.bountyTier = getBountyTier(base.bounty ?? 100000, base.rawFocusHours ?? 0);
-    await setDoc(ref, base);
+    try {
+      await setDoc(ref, base);
+    } catch (error) {
+      // Until the updated firestore.rules are deployed, the new fields are rejected.
+      // Fall back to the old shape so the rest of the profile keeps syncing.
+      if ((error as { code?: string })?.code !== 'permission-denied') throw error;
+      const { todayFocusMs, todayEndsAt, streakEndsAt, dailyAverageFocusMs, ...legacy } = base;
+      await setDoc(ref, legacy);
+      console.warn('[profile] Today stats not published: deploy the updated firestore.rules.');
+      return legacy;
+    }
     return base;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

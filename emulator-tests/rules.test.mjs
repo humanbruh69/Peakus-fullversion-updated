@@ -34,5 +34,15 @@ const prof = (b, p) => ({ userId:'u1', displayName:'X', bio:'', avatarEmoji:'ðŸ”
 await t('profile create', setDoc(doc(u,'publicProfiles','u1'), prof(5000000, 5000000)), true);
 await t('profile bounty lowered (derived/reset)', setDoc(doc(u,'publicProfiles','u1'), prof(100000, 100000)), true);
 await t('profile inconsistent (bounty < 60% peak) rejected', setDoc(doc(u,'publicProfiles','u1'), prof(100000, 900000)), false);
+const stats = { todayFocusMs: 3600000, todayEndsAt: now + 3600000, streakEndsAt: now + 90000000, dailyAverageFocusMs: 1800000 };
+const full = { ...prof(5000000, 5000000), ...stats };
+await t('profile with today stats ok', setDoc(doc(u,'publicProfiles','u1'), full), true);
+await t('old client (no stats fields) still ok', setDoc(doc(u,'publicProfiles','u1'), prof(5000000, 5000000)), true);
+await t('today > 24h rejected', setDoc(doc(u,'publicProfiles','u1'), { ...full, todayFocusMs: 90000000 }), false);
+await t('far-future day end rejected', setDoc(doc(u,'publicProfiles','u1'), { ...full, todayEndsAt: now + 10*86400000 }), false);
+await t('session details rejected', setDoc(doc(u,'publicProfiles','u1'), { ...full, sessions: [] }), false);
+await t('email rejected', setDoc(doc(u,'publicProfiles','u1'), { ...full, email: 'a@b.c' }), false);
+await t('other user cannot write profile', setDoc(doc(other,'publicProfiles','u1'), full), false);
+await t('other signed-in user can read profile', getDoc(doc(other,'publicProfiles','u1')), true);
 console.log(results.join('\n'));
 await env.cleanup(); process.exit(0);

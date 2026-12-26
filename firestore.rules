@@ -55,8 +55,16 @@ service cloud.firestore {
           'lastActiveDate',
           'lastDecayCheck',
           'streakFreezeWeek',
+          'todayFocusMs',
+          'todayEndsAt',
+          'streakEndsAt',
+          'dailyAverageFocusMs',
           'updatedAt'
         ])
+        && (!('todayFocusMs' in data) || (data.todayFocusMs is number && data.todayFocusMs >= 0 && data.todayFocusMs <= 86400000))
+        && (!('todayEndsAt' in data) || (data.todayEndsAt is number && data.todayEndsAt <= request.time.toMillis() + 172800000))
+        && (!('streakEndsAt' in data) || (data.streakEndsAt is number && data.streakEndsAt <= request.time.toMillis() + 259200000))
+        && (!('dailyAverageFocusMs' in data) || (data.dailyAverageFocusMs is number && data.dailyAverageFocusMs >= 0 && data.dailyAverageFocusMs <= 86400000))
         && data.userId == request.auth.uid
         && data.displayName is string
         && data.displayName.size() >= 1
@@ -251,6 +259,10 @@ service cloud.firestore {
                       'lastActiveDate',
                       'lastDecayCheck',
                       'streakFreezeWeek',
+                      'todayFocusMs',
+                      'todayEndsAt',
+                      'streakEndsAt',
+                      'dailyAverageFocusMs',
                       'updatedAt'
                     ]);
       allow delete: if isOwner(userId) && isValidId(userId);

@@ -1672,6 +1672,7 @@ export const App: React.FC = () => {
     profileFlexStats.hardcorePercent,
     profileFlexStats.streakDays,
     profileFlexStats.sessionsCount,
+    computedStats.todayFocusMs,
     profileMetaVersion,
     bountyRecord.bounty,
     bountyRecord.peakBounty,

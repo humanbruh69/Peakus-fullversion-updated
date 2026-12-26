@@ -34,6 +34,7 @@ import {
 import { fetchPublicProfile, syncMyPublicProfile } from '../lib/userProfileSync';
 import { toLocalDateKey } from '../lib/pomodoroEngine';
 import { FlexCard } from './UserProfileModal';
+import { computePublicAggregates } from '../lib/publicStats';
 import { Icon } from './Icons';
 
 interface CloudAccountSectionProps {
@@ -183,9 +184,10 @@ export const CloudAccountSection: React.FC<CloudAccountSectionProps> = ({
       peakBounty,
       bountyTier,
       streakFreezeWeek: bountyRecord?.streakFreezeWeek ?? null,
+      ...computePublicAggregates(sessions, settings.timer?.streakGoal || 25),
       updatedAt: Date.now(),
     };
-  }, [currentUser, settings.name, profileMeta, computedMetrics, bountyRecord]);
+  }, [currentUser, settings.name, profileMeta, computedMetrics, bountyRecord, sessions, settings.timer?.streakGoal]);
 
   const handleSaveFlexProfile = async (patch: {
     displayName: string;

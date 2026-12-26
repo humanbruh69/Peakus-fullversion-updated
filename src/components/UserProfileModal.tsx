@@ -29,6 +29,8 @@ import {
   getNextBountyTierProgress,
 } from '../lib/bountyEngine';
 import { processAvatarFileToDataUrl } from '../lib/avatarImage';
+import { viewPublicStats } from '../lib/publicStats';
+import { fmtDur } from '../lib/utils';
 import { WantedPoster } from './WantedPoster';
 
 function bountyTierToRingKey(tier: BountyTierName): 'spark' | 'ember' | 'warlord' | 'mythic' | 'legend' {
@@ -107,6 +109,7 @@ export const FlexCard: React.FC<BountyProfileCardProps> = ({
   const tierProgress = getNextBountyTierProgress(activeBounty, profile.rawFocusHours);
   const currentWeek = getIsoWeekKey();
   const freezeAvailable = profile.streakFreezeWeek !== currentWeek;
+  const publicStats = viewPublicStats(profile);
 
   const handlePickPhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -502,14 +505,50 @@ export const FlexCard: React.FC<BountyProfileCardProps> = ({
           onToast={onToast}
         />
 
-        {/* 4 Core Focus Telemetry Tiles */}
+        {/* Focus Telemetry Tiles */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/8 flex flex-col gap-0.5 min-w-0" title="Focus time in this pilot's current day">
+            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-white/45 whitespace-nowrap">
+              Today
+            </span>
+            <span className="text-sm font-extrabold text-emerald-300 tabular-nums" data-testid="flexTodayStat">
+              {publicStats.todayFocusMs === null ? '—' : fmtDur(publicStats.todayFocusMs)}
+            </span>
+          </div>
+
           <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/8 flex flex-col gap-0.5 min-w-0">
             <span className="text-[9.5px] font-semibold uppercase tracking-wider text-white/45 whitespace-nowrap">
               Focus Hours
             </span>
             <span className="text-sm font-extrabold text-white tabular-nums" data-testid="flexHoursStat">
               {profile.rawFocusHours.toFixed(1)}h
+            </span>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/8 flex flex-col gap-0.5 min-w-0" title="Average per day with focus time">
+            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-white/45 whitespace-nowrap">
+              Daily Avg
+            </span>
+            <span className="text-sm font-extrabold text-white tabular-nums" data-testid="flexDailyAvgStat">
+              {publicStats.dailyAverageFocusMs === null ? '—' : fmtDur(publicStats.dailyAverageFocusMs)}
+            </span>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/8 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-white/45 whitespace-nowrap">
+              Level
+            </span>
+            <span className="text-sm font-extrabold text-white tabular-nums" data-testid="flexLevelStat">
+              {profile.level}
+            </span>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/8 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-white/45 whitespace-nowrap">
+              Sessions
+            </span>
+            <span className="text-sm font-extrabold text-white tabular-nums" data-testid="flexSessionsStat">
+              {publicStats.todayFocusMs === null && !profile.sessionsCount ? '—' : profile.sessionsCount}
             </span>
           </div>
 
@@ -532,7 +571,7 @@ export const FlexCard: React.FC<BountyProfileCardProps> = ({
               Streak
             </span>
             <span className="text-sm font-extrabold text-amber-300 tabular-nums" data-testid="flexStreakStat">
-              {profile.streakDays}d 🔥
+              {publicStats.streakDays}d 🔥
             </span>
           </div>
 

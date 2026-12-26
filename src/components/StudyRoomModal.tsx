@@ -61,6 +61,9 @@ import {
 import { fetchMostWantedLeaderboard } from '../lib/bountySync';
 import { fetchPublicProfile, syncMyPublicProfile } from '../lib/userProfileSync';
 import { UserProfileModal } from './UserProfileModal';
+import { computePublicAggregates, viewPublicStats } from '../lib/publicStats';
+import { sessionSync } from '../lib/sessionSyncFirestore';
+import { Store } from '../lib/store';
 import { TimerState, Task, type ClockStyle } from '../types';
 import { fmtDur } from '../lib/utils';
 import { auth } from '../lib/firebase';
@@ -228,6 +231,8 @@ export const StudyRoomPanel: React.FC<StudyRoomPanelProps> = ({
   const [selectedProfileModal, setSelectedProfileModal] = useState<{
     member: RoomMember;
     profile: PublicProfile;
+    /** Opened from the leaderboard: there is no live room presence to label. */
+    fromLeaderboard?: boolean;
   } | null>(null);
   const [savingFlexProfile, setSavingFlexProfile] = useState(false);
   const [mostWantedList, setMostWantedList] = useState<PublicProfile[]>([]);
@@ -383,6 +388,9 @@ export const StudyRoomPanel: React.FC<StudyRoomPanelProps> = ({
       peakBounty,
       bountyTier,
       streakFreezeWeek: isSelf ? localBounty?.streakFreezeWeek ?? null : null,
+      ...(isSelf
+        ? computePublicAggregates(sessionSync.getSessions(), Store.loadSettings().timer.streakGoal)
+        : {}),
       updatedAt: m.lastActive || Date.now(),
     };
   };
@@ -1044,6 +1052,7 @@ export const StudyRoomPanel: React.FC<StudyRoomPanelProps> = ({
                               bountyTier: pTier,
                             },
                             profile: pirate,
+                            fromLeaderboard: true,
                           })
                         }
                         className="w-full p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 flex items-center justify-between gap-3 text-left transition-colors"
@@ -2326,6 +2335,7 @@ export const StudyRoomPanel: React.FC<StudyRoomPanelProps> = ({
                               bountyTier: pTier,
                             },
                             profile: pirate,
+                            fromLeaderboard: true,
                           })
                         }
                         className="w-full p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 flex items-center justify-between gap-3 text-left transition-colors"
@@ -2388,13 +2398,14 @@ export const StudyRoomPanel: React.FC<StudyRoomPanelProps> = ({
               : undefined
           }
           saving={savingFlexProfile}
-          roomStatusLabel={
-            selectedProfileModal.member.status === 'focusing'
-              ? `🔥 Deep Focus · ${fmtDur(selectedProfileModal.member.todayFocusMs || 0)} today`
-              : selectedProfileModal.member.status === 'break'
-              ? `☕ On Break · ${fmtDur(selectedProfileModal.member.todayFocusMs || 0)} today`
-              : `⏳ Ready · ${fmtDur(selectedProfileModal.member.todayFocusMs || 0)} today`
-          }
+          roomStatusLabel={(() => {
+            if (selectedProfileModal.fromLeaderboard) return undefined;
+            const { member, profile } = selectedProfileModal;
+            const todayMs = viewPublicStats(profile).todayFocusMs ?? member.todayFocusMs ?? 0;
+            const state =
+              member.status === 'focusing' ? '🔥 Deep Focus' : member.status === 'break' ? '☕ On Break' : '⏳ Ready';
+            return `${state} · ${fmtDur(todayMs)} today`;
+          })()}
           currentTask={selectedProfileModal.member.currentTask}
           onSaveProfile={handleSaveSelfModalProfile}
           onToast={onToast}
